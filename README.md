@@ -88,20 +88,21 @@ powershell -ExecutionPolicy Bypass -File scripts\windows-app.ps1
 
 ## 构建 APK
 
+**已经构建过一次**，产物是 Debug 签名的 APK（约 4.7 MB），只用于安装测试，不能上架。
+
 本仓库不提交 `android/` 目录，APK 由 GitHub Actions 构建：
 
-1. 把仓库推到 GitHub（`main` 分支）。
-2. Actions → **Android APK** → Run workflow。
-3. 产物在本次运行的 Artifacts 里：`readmate-debug-apk`。
+1. 推 `main` 分支或打 `v*` 标签会自动触发；也可以在 Actions → **Build Android APK** → Run workflow 手动触发。
+2. 构建完成后，产物在本次运行的 Artifacts 里：`readmate-debug-apk`。
 
-工作流做的事：`npm ci` → `npx cap doctor` → 缺少 `android/` 时 `npx cap add android` → `npx cap sync android` → `./gradlew assembleDebug --no-daemon` → 上传 APK。
+工作流做的事：`npm install` → `npx cap doctor` → 缺少 `android/` 时 `npx cap add android` → `npx cap sync android` → `./gradlew assembleDebug --no-daemon` → 上传 APK。
 
 需要的环境：Node 24、Temurin JDK 21。Capacitor 9 的 Android 工程用 AGP 9.4.1 / Gradle 9.8.2 / compileSdk 37 / minSdk 26。
 
 本地构建（需要本机装好 JDK 21 与 Android SDK）：
 
 ```bash
-npm ci
+npm install
 npx cap add android      # 首次
 npx cap sync android
 cd android && ./gradlew assembleDebug
@@ -134,7 +135,8 @@ npm run manifest
 
 ## 已知限制
 
-- 本轮没有产出 APK：构建环境（Java、Android SDK、Gradle、npm）不在本机，只能走云端工作流。
+- APK 已构建出来，但**没有在真机上装过**，只核对了包结构。
+- APK 是 Debug 签名，不能上架应用商店；发布需要自己配签名。
 - 微信读书连接器没有用真实 API Key 实测过。
 - 浏览器里直连微信读书网关可能因跨域失败；APK 内走 CapacitorHttp 不受此限。
 - iOS 壳、系统桌面小组件、Apple Watch、快捷指令均未实现。

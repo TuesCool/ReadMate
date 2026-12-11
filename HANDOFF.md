@@ -2,26 +2,65 @@
 
 ## 当前状态
 
-ReadMate v0.1.0 的应用代码、工程配置、测试脚本与文档都已写完。冒烟测试 47 项全部通过，全部 JS 文件通过语法校验，EPUB 产物通过结构校验。
+ReadMate v0.1.0 已上线到 GitHub，并且**已经构建出可安装的 APK**。
 
-本地仓库已经 `git init -b main`、提交完成、`origin` 已指向 `https://github.com/TuesCool/ReadMate.git`。
+| 项 | 值 |
+| --- | --- |
+| 仓库 | <https://github.com/TuesCool/ReadMate>（Public） |
+| 分支 | `main` |
+| HEAD | `12a6157` |
+| APK | `dist/app-debug.apk`，4.68 MB |
+| 构建记录 | <https://github.com/TuesCool/ReadMate/actions/runs/48778598923>（成功） |
 
-**没有做的两件事**：
+冒烟测试 47 项全部通过，全部 JS 文件通过语法校验，EPUB 产物通过结构校验。
 
-1. 没有产出 APK —— 构建环境不在本机，只能靠仓库里的 GitHub Actions 工作流。
-2. 没有创建远端仓库，也没有推送 —— 本机没有 `gh`，也没有 GitHub 令牌，我无法调用 GitHub 接口建库。`https://github.com/TuesCool/ReadMate` 目前返回 404，需要你在网页上建一个空仓库，然后推一次。步骤见「远端仓库」。
+**还没做的**：APK 没有在真机上装过。本机没有 `adb`、没有 Android SDK，也没有连手机，所以「能不能装、能不能启动、跨域是否真的绕过、热更新是否生效」都还没有验证。
 
 ## 本机环境（实测）
 
 | 工具 | 状态 |
 | --- | --- |
-| git | 可用，`Z:\SOFTWARE\Install package\Git\install package\Git\cmd\git.exe`（v2.56.1.windows.1） |
-| git 身份 | **空**。`user.name` 与 `user.email` 都没有值 |
+| git | `Z:\SOFTWARE\Install package\Git\install package\Git\cmd\git.exe`（v2.56.1.windows.1） |
+| git 身份 | **空**。`user.name` / `user.email` 都没有值 |
 | node / npm | PATH 上没有 |
-| Java / Gradle / Android SDK / adb / flutter | 都没有，`JAVA_HOME`、`ANDROID_HOME`、`ANDROID_SDK_ROOT` 均为空 |
-| gh | 没有 |
-| GitHub 凭据 | 没有。凭据助手是 Git Credential Manager，但没有存 github.com 的凭据 |
-| GitHub 账号 | `TuesCool` 是**个人账号**（不是组织），目前 8 个公开仓库，没有 ReadMate |
+| Java / Gradle / Android SDK / adb / flutter | 都没有 |
+| **gh** | **有**，`C:\Users\18709\AppData\Local\copilot-desktop-gh-2.103.3\gh.exe`（v2.103.3） |
+| **GitHub 登录** | **已登录 `TuesCool`**，scope 含 `gist, read:org, repo, workflow` |
+
+### 用 gh 的关键点
+
+`gh` 不在 PATH 上，而且它的配置目录**不是默认位置**，直接跑会报「未登录」。必须先设环境变量：
+
+```powershell
+$gh = "C:\Users\18709\AppData\Local\copilot-desktop-gh-2.103.3\gh.exe"
+$env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"     # 不设这个会认为未登录
+& $gh auth status
+```
+
+令牌存在系统凭据管理器（`gh:github.com:TuesCool`），不要去读取或导出它的值。
+
+### git 推送的认证
+
+默认的凭据助手是 Git Credential Manager，但里面**没有** github.com 的条目，推送会卡在要用户名。用 `gh` 当助手即可：
+
+```powershell
+$git = "Z:\SOFTWARE\Install package\Git\install package\Git\cmd\git.exe"
+$helper = 'credential.https://github.com.helper=!C:/Users/18709/AppData/Local/copilot-desktop-gh-2.103.3/gh.exe auth git-credential'
+& $git -C ReadMate -c 'credential.helper=' -c $helper push origin main
+```
+
+`-c 'credential.helper='` 是为了先清空默认助手，否则两个助手会打架。
+
+### 提交身份
+
+git 身份为空，没有用 `git config` 去改它。每次提交用一次性参数：
+
+```
+user.name  = TuesCool
+user.email = TuesCool@users.noreply.github.com
+```
+
+GitHub 的 noreply 格式，不暴露真实邮箱。
 
 ### 没有 Node 也能跑测试
 
@@ -33,53 +72,28 @@ $node = "Z:\SOFTWARE\Install package\Opendesign go\Open Design\Open Design.exe"
 & $node scripts\smoke.js
 ```
 
-这样得到的是 Node v24.15.0。注意该二进制下的 `node --check` 不输出且返回非零，校验语法要用 `new vm.Script(src, { filename })`。
+得到 Node v24.15.0。注意该二进制下的 `node --check` 不输出且返回非零，校验语法要用 `new vm.Script(src, { filename })`。
 
-## 远端仓库
+## APK
 
-目标位置是账号 **TuesCool** 下的 `ReadMate`：<https://github.com/TuesCool/ReadMate>
+- 文件：`dist/app-debug.apk`（已在 `.gitignore` 里，不入库）
+- 大小：4.68 MB
+- 签名：Debug 签名，**不能上架应用商店**，只用于安装测试
+- 结构已核对：472 个条目，含 `AndroidManifest.xml`、`classes.dex`（多 dex）、`resources.arsc`、`assets/public/index.html`
+- 每次推 `main` 或打 `v*` 标签，Actions 都会重新构建并上传 `readmate-debug-apk` 产物
 
-本地已经做好三件事：
-
-- 分支是 `main`，和 `.github/workflows/android-apk.yml` 里监听 `main` 对得上。
-- 已经用一次性参数提交（见「提交身份」）。
-- `origin` 已经指向 `https://github.com/TuesCool/ReadMate.git`。
-
-**只差一步：远端仓库本身还没建。** 本机没有 `gh`，也没有 GitHub 令牌，我无法替你调用 GitHub 接口建库。请你建一个空仓库：
-
-1. 打开 <https://github.com/new>
-2. Owner 选 **TuesCool**，Repository name 填 **ReadMate**
-3. **不要**勾选 Add a README / .gitignore / license —— 仓库里已经有这些文件，勾了会冲突
-4. Visibility 按需要选 Public 或 Private
-5. Create repository
-
-建好之后推送：
+重新下载：
 
 ```powershell
-$git = "Z:\SOFTWARE\Install package\Git\install package\Git\cmd\git.exe"
-& $git -C ReadMate push -u origin main
+$env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
+& $gh run download --repo TuesCool/ReadMate --name readmate-debug-apk --dir dist
 ```
 
-推送时会弹 GitHub 登录窗口（凭据助手是 Git Credential Manager），登录一次即可。
-
-## 提交身份
-
-本机 git 的 `user.name` / `user.email` 是空的，我没有用 `git config` 去改它。提交时用的是一次性参数，身份取自你给的 GitHub 账号：
-
-```
-user.name  = TuesCool
-user.email = TuesCool@users.noreply.github.com
-```
-
-这是 GitHub 的 noreply 邮箱格式，不会暴露真实邮箱。如果你想换成自己的邮箱，改完再 amend：
-
-```powershell
-& $git -C ReadMate -c user.name="你的名字" -c user.email="你的邮箱" commit --amend --reset-author --no-edit
-```
+要发布正式版需要自己配签名密钥，Debug APK 直接上架会被拒。
 
 ## 仓库内容
 
-首次提交包含 27 个文件：
+27 个文件：
 
 - `app/`：应用本体（`index.html`、`css/`、`js/` 七个脚本、`sw.js`、`manifest.webmanifest`、`icons/`、`updates/manifest.json`）
 - `scripts/`：`serve.js`、`smoke.js`、`make-update-manifest.js`、`windows-app.ps1`
@@ -87,46 +101,41 @@ user.email = TuesCool@users.noreply.github.com
 - 根目录：`README.md`、`HANDOFF.md`、`package.json`、`capacitor.config.json`、`.gitignore`、`.gitattributes`
 - `.github/workflows/android-apk.yml`
 
-仓库带了 `.gitignore`（忽略 `node_modules/`、`android/`、`ios/`、`dist/`、`*.keystore`、`*.jks`，以及编辑器生成的 `*.artifact.json`、`.od-frames/`、`.od-skills/`）和 `.gitattributes`（统一 LF，避免 `app/updates/manifest.json` 里的 sha256 在 Windows 与 Linux 上不一致）。
+`.gitignore` 忽略 `node_modules/`、`android/`、`ios/`、`dist/`、`*.keystore`、`*.jks`，以及编辑器生成的 `*.artifact.json`、`.od-frames/`、`.od-skills/`。
 
-`android/` 不入库 —— 由 Actions 工作流在构建时生成。
+`.gitattributes` 统一 LF —— 否则 `app/updates/manifest.json` 里的 sha256 在 Windows 与 Linux 上会不一致，热更新校验会失败。
 
-## 构建 APK
+`android/` 不入库，由 Actions 在构建时生成。
 
-推到 GitHub 之后：Actions → **Android APK** → Run workflow。产物在本次运行的 Artifacts 里，名字是 `readmate-debug-apk`。
+## 工作流踩过的坑
 
-工作流做的事：
+第一次推送触发的工作流**失败**了，原因是 `actions/setup-node` 配了 `cache: npm`，但仓库里没有 `package-lock.json`。已修：
 
-1. 检出代码，装 Node 24 与 Temurin JDK 21。
-2. `npm ci`。
-3. `npx cap doctor`。
-4. 仓库里没有 `android/` 时执行 `npx cap add android`。
-5. `npx cap sync android`。
-6. `cd android && ./gradlew assembleDebug --no-daemon`。
-7. 上传 `android/app/build/outputs/apk/debug/*.apk`。
+- 去掉 `cache: npm`，`npm ci` 改成 `npm install --no-audit --no-fund`
+- 动作升级到 Node 24 运行时：`checkout@v5`、`setup-node@v5`、`setup-java@v5`、`upload-artifact@v6`（`upload-artifact@v4` / `v5` 还是 node20，runner 已弃用）
 
-npm 12 默认阻止依赖的 install scripts，如果 `npm ci` 在工作流里失败，先看是不是这个原因。
+改完第二次运行成功，用时约 2 分 10 秒。
 
-要发布正式包，还需要自己配签名。Debug APK 不能直接上架。
+如果以后又加回 npm 缓存，记得先提交 `package-lock.json`。
 
 ## 未验证能力
 
-下面这些**本轮没有验证**，不要当成已完成：
+下面这些**没有验证**，不要当成已完成：
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| 微信读书连接器 | 未实测 | 没有真实 API Key。字段映射与分页边界是按文档写的，实际响应可能有出入 |
-| 浏览器直连微信读书网关 | 未验证 | 很可能被跨域拦截。兜底是设置里的「代理地址」和粘贴导入 |
+| APK 真机安装与启动 | **未验证** | 只核对了包结构。装上后能否启动、界面是否正常，都要真机看 |
+| 微信读书连接器 | 未实测 | 没有真实 API Key。字段映射与分页边界按文档写的，实际响应可能有出入 |
 | APK 内跨域绕过 | 未验证 | 依赖 `CapacitorHttp.enabled`，真机才能确认 |
-| APK 内热更新 | 未验证 | SW 在 `https://localhost` 下的行为、以及 WebView 对 `caches` 的支持都要真机看 |
-| APK 内打印 PDF | 未验证 | 走的是浏览器打印，WebView 里不一定可用 |
+| APK 内热更新 | 未验证 | SW 在 `https://localhost` 下的行为、WebView 对 `caches` 的支持都要真机看 |
+| APK 内打印 PDF | 未验证 | 走浏览器打印，WebView 里不一定可用 |
 | 后台定时推送 | 未验证 | 现在是「打开应用时检查今天是否已推」，不是真正的后台定时 |
-| 本地每日通知 | 未验证 | 依赖 `@capacitor/local-notifications`，真机才能确认 |
+| 本地每日通知 | 未验证 | 依赖 `@capacitor/local-notifications` |
 | WebDAV / 自建服务同步 | 未实测 | 没有真实服务端；合并逻辑只跑过单测 |
 | 各推送渠道 | 未实测 | 请求格式按各家文档写，没有真实 webhook |
 | 大模型接口 | 未实测 | 只验证了请求地址拼装 |
 | iOS 壳 | 未实现 | 需要 `npx cap add ios` 与 Xcode |
-| 系统桌面小组件 / Apple Watch / 快捷指令 | 未实现 | 需要原生代码，不是 Web 能做的 |
+| 系统桌面小组件 / Apple Watch / 快捷指令 | 未实现 | 需要原生代码 |
 | Windows 桌面壳 | 未实测 | `scripts/windows-app.ps1` 写好了但没跑过 |
 | 分享卡片图的中文字体 | 未验证 | 取系统默认字体，不同设备观感会不同 |
 
@@ -141,11 +150,11 @@ npm 12 默认阻止依赖的 install scripts，如果 `npm ci` 在工作流里�
 
 按优先级：
 
-1. 在 <https://github.com/new> 建空仓库 `TuesCool/ReadMate`，然后 `git push -u origin main`（步骤见「远端仓库」）。
-2. 跑一次 Actions，拿到第一个 APK，真机装上。
-3. 用真实 API Key 走一遍一键导入，修正字段映射和分页边界。
-4. 真机验证热更新、打印 PDF、本地通知。
-5. 给浏览器直连失败做更明确的引导。
+1. **把 APK 装到真机**，确认能启动、界面正常、导入流程能走通。这是当前最大的未知。
+2. 用真实 API Key 走一遍一键导入，修正字段映射和分页边界。
+3. 真机验证热更新、打印 PDF、本地通知。
+4. 给浏览器直连失败做更明确的引导。
+5. 配正式签名，准备发布。
 6. 按 `docs/ITERATIONS.md` 里的 v0.2 / v0.3 / v0.4 计划继续。
 
 ## 改动时的注意事项
@@ -156,6 +165,7 @@ npm 12 默认阻止依赖的 install scripts，如果 `npm ci` 在工作流里�
 - **脚本是经典脚本，不是 ES module**。这是为了 `file://` 能直接打开，加载顺序固定为 core → data → export → services → views → views2 → app。
 - **示例数据只用公版经典**。不要换成真实书籍的引文。
 - **新增视图时注意事件是委托的**：行为写在 `data-act` / `data-input` / `data-change` / `data-form` 上，处理器在 `app.js` 的 `H[...]` 与 `A.form` 里。
+- **推 `main` 会自动触发 APK 构建**，不需要手动点 workflow_dispatch。
 
 ## 自建账号服务
 

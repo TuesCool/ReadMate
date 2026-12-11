@@ -83,11 +83,22 @@
 | Promise 拒绝无人接 | 同步、推送、大模型、热更新、复制、保存等 12 处 fire-and-forget 调用没有拒绝处理，失败时静默 | 统一加 `fail` 提示；表单提交改为接住返回的 Promise；文件读取的空指针一并防住 |
 | 热更新地址解析 | 清单里的相对路径在子目录部署时解析错 | 用 `new URL(base + path, location.href)` 解析绝对地址 |
 
+### 上线与首个 APK
+
+仓库建在 <https://github.com/TuesCool/ReadMate>（Public）。首次推送触发的工作流**失败**了：
+
+| 问题 | 表现 | 修法 |
+| --- | --- | --- |
+| npm 缓存找不到锁文件 | `actions/setup-node` 配了 `cache: npm`，仓库里没有 `package-lock.json`，7 秒就失败 | 去掉 `cache: npm`，`npm ci` 改成 `npm install --no-audit --no-fund` |
+| 动作运行在已弃用的 Node 20 | runner 警告 `checkout@v4`、`setup-node@v4` 被迫跑在 Node 24 上 | 升到 `checkout@v5`、`setup-node@v5`、`setup-java@v5`、`upload-artifact@v6` |
+
+第二次运行成功（约 2 分 10 秒），产出 `readmate-debug-apk`，已下载到 `dist/app-debug.apk`（4.68 MB）。包结构核对通过：472 个条目，含 `AndroidManifest.xml`、多 dex 的 `classes.dex`、`resources.arsc`、`assets/public/index.html`。
+
 ### 已知问题
 
 见 `HANDOFF.md` 的「未验证能力」一节。最要紧的三条：
 
-1. 没有产出 APK —— 构建环境不在本机。
+1. APK 没有在真机上装过 —— 只核对了包结构。
 2. 微信读书连接器没有用真实 API Key 实测。
 3. 浏览器直连微信读书网关可能被跨域拦截。
 
@@ -95,7 +106,7 @@
 
 ### v0.2 — 真机验证与构建闭环
 
-- 在 GitHub 上跑通 Actions，拿到第一个 APK，真机装上验证。
+- 把 APK 装到真机，确认能启动、界面正常、导入流程能走通。
 - 用真实 API Key 走一遍一键导入，修正字段映射与分页边界。
 - 真机验证热更新、打印 PDF、本地通知。
 - 给浏览器直连失败的情况做更明确的引导（当前只有代理地址与粘贴导入两条路）。
