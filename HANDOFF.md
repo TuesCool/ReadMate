@@ -7,10 +7,9 @@ ReadMate v0.1.0 已上线到 GitHub，并且**已经构建出可安装的 APK**�
 | 项 | 值 |
 | --- | --- |
 | 仓库 | <https://github.com/TuesCool/ReadMate>（Public） |
-| 分支 | `main` |
-| HEAD | `12a6157` |
+| 分支 | `main`，推上去就会触发构建 |
 | APK | `dist/app-debug.apk`，4.68 MB |
-| 构建记录 | <https://github.com/TuesCool/ReadMate/actions/runs/48778598923>（成功） |
+| 构建记录 | <https://github.com/TuesCool/ReadMate/actions>（最近一次成功） |
 
 冒烟测试 47 项全部通过，全部 JS 文件通过语法校验，EPUB 产物通过结构校验。
 
