@@ -12,6 +12,13 @@ coverage/
 *.keystore
 *.jks
 
+# 签名密钥与口令，绝不入库
+keystore/
+*.p12
+*.pfx
+*.pem
+PASSWORD.txt
+
 # 编辑器与宿主工具生成的元数据，不属于仓库内容
 *.artifact.json
 .od-frames/
