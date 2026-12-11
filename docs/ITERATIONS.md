@@ -92,13 +92,26 @@
 | npm 缓存找不到锁文件 | `actions/setup-node` 配了 `cache: npm`，仓库里没有 `package-lock.json`，7 秒就失败 | 去掉 `cache: npm`，`npm ci` 改成 `npm install --no-audit --no-fund` |
 | 动作运行在已弃用的 Node 20 | runner 警告 `checkout@v4`、`setup-node@v4` 被迫跑在 Node 24 上 | 升到 `checkout@v5`、`setup-node@v5`、`setup-java@v5`、`upload-artifact@v6` |
 
-第二次运行成功（约 2 分 10 秒），产出 `readmate-debug-apk`，已下载到 `dist/app-debug.apk`（4.68 MB）。包结构核对通过：472 个条目，含 `AndroidManifest.xml`、多 dex 的 `classes.dex`、`resources.arsc`、`assets/public/index.html`。
+第二次运行成功（约 2 分 10 秒），产出 debug APK（4.68 MB，10 个 dex）。
+
+### 正式签名与 v0.1.0 发布
+
+debug 包不能上架，改成正式签名流水线：
+
+- 本机用 OpenSSL 3.5.9 生成 PKCS#12 密钥库：RSA-4096、有效期 30 年（2026 → 2056）、别名 `readmate`、证书主体 `CN=ReadMate, OU=Mobile, O=TuesCool, C=CN`。
+- 口令用 `openssl rand -hex 32` 生成。第一次用 `[RandomNumberGenerator]::Fill` 生成，但 PowerShell 5.1 没有这个方法，口令静默退化成 32 个重复字符 —— 已废弃重做。
+- 密钥库与口令以 `RELEASE_KEYSTORE_B64` / `RELEASE_KEYSTORE_PASS` 存进仓库密钥；`keystore/` 目录加进 `.gitignore`，不入库。
+- 工作流改成 `assembleRelease` → `apksigner sign`（V1+V2+V3）→ `apksigner verify --print-certs` → 打 `v*` 标签时自动建 GitHub Release。
+
+打 `v0.1.0` 标签后构建成功（1 分 52 秒），发布 <https://github.com/TuesCool/ReadMate/releases/tag/v0.1.0>，产物 `ReadMate-v0.1.0.apk`（1.24 MB，1 个 dex）。
+
+核对结果：469 个条目，`AndroidManifest.xml` / `classes.dex` / `resources.arsc` 齐全，`assets/public/` 下 15 个 web 资源完整（热更新清单要求的 11 个文件一个不缺），签名证书指纹 SHA-256 `7491f364b4848095cc1603f5534a1bcb7929cf63865c419f32448746efb479fe`，与 CI 打印的一致。
 
 ### 已知问题
 
 见 `HANDOFF.md` 的「未验证能力」一节。最要紧的三条：
 
-1. APK 没有在真机上装过 —— 只核对了包结构。
+1. APK 没有在真机上装过 —— 已核对包结构、签名与资源完整性。
 2. 微信读书连接器没有用真实 API Key 实测。
 3. 浏览器直连微信读书网关可能被跨域拦截。
 

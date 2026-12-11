@@ -2,18 +2,21 @@
 
 ## 当前状态
 
-ReadMate v0.1.0 已上线到 GitHub，并且**已经构建出可安装的 APK**。
+ReadMate v0.1.0 已上线到 GitHub，**正式签名的 release APK 已经发布**，可以直接下载安装。
 
 | 项 | 值 |
 | --- | --- |
 | 仓库 | <https://github.com/TuesCool/ReadMate>（Public） |
 | 分支 | `main`，推上去就会触发构建 |
-| APK | `dist/app-debug.apk`，4.68 MB |
-| 构建记录 | <https://github.com/TuesCool/ReadMate/actions>（最近一次成功） |
+| 发布页 | <https://github.com/TuesCool/ReadMate/releases/tag/v0.1.0> |
+| APK | `dist/ReadMate-v0.1.0.apk`，1.24 MB，正式签名 |
+| 签名证书 | `CN=ReadMate, OU=Mobile, O=TuesCool, C=CN` |
+| 证书指纹 | SHA-256 `7491f364b4848095cc1603f5534a1bcb7929cf63865c419f32448746efb479fe` |
+| 证书有效期 | 2026-12-11 → 2056-12-03 |
 
 冒烟测试 47 项全部通过，全部 JS 文件通过语法校验，EPUB 产物通过结构校验。
 
-**还没做的**：APK 没有在真机上装过。本机没有 `adb`、没有 Android SDK，也没有连手机，所以「能不能装、能不能启动、跨域是否真的绕过、热更新是否生效」都还没有验证。
+**还没做的**：APK 没有在真机上装过。本机没有 `adb`、没有 Android SDK、也没有连手机，所以「能不能装、能不能启动、界面是否正常」都还没有验证。已核对的是：ZIP 结构、`AndroidManifest.xml` / `classes.dex` / `resources.arsc` 齐全、`assets/public/` 下 15 个 web 资源完整（热更新清单要求的 11 个文件一个不缺）、`apksigner verify` 通过且证书就是上面那把。
 
 ## 本机环境（实测）
 
@@ -75,20 +78,50 @@ $node = "Z:\SOFTWARE\Install package\Opendesign go\Open Design\Open Design.exe"
 
 ## APK
 
-- 文件：`dist/app-debug.apk`（已在 `.gitignore` 里，不入库）
-- 大小：4.68 MB
-- 签名：Debug 签名，**不能上架应用商店**，只用于安装测试
-- 结构已核对：472 个条目，含 `AndroidManifest.xml`、`classes.dex`（多 dex）、`resources.arsc`、`assets/public/index.html`
-- 每次推 `main` 或打 `v*` 标签，Actions 都会重新构建并上传 `readmate-debug-apk` 产物
+- 文件：`dist/ReadMate-v0.1.0.apk`（`dist/` 已在 `.gitignore` 里，不入库）
+- 大小：1.24 MB
+- 签名：**正式签名**，V1 + V2 + V3 全开，`apksigner verify` 通过
+- 结构已核对：469 个条目，含 `AndroidManifest.xml`、`classes.dex`、`resources.arsc`、`assets/public/` 下 15 个 web 资源
+- 推 `main` 会构建并上传产物 `readmate-release-apk`；打 `v*` 标签还会自动建 GitHub Release 并挂上 APK
 
-重新下载：
+下载最新发布：
 
 ```powershell
 $env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
-& $gh run download --repo TuesCool/ReadMate --name readmate-debug-apk --dir dist
+& $gh release download --repo TuesCool/ReadMate --pattern "ReadMate-*.apk" --dir dist
 ```
 
-要发布正式版需要自己配签名密钥，Debug APK 直接上架会被拒。
+### 签名密钥（重要）
+
+| 项 | 位置 |
+| --- | --- |
+| 密钥库文件 | `keystore/readmate-release.p12`（PKCS#12，RSA-4096） |
+| 口令 | `keystore/PASSWORD.txt`（64 位十六进制随机值） |
+| 密钥别名 | `readmate` |
+| GitHub 密钥 | `RELEASE_KEYSTORE_B64`（密钥库 base64）、`RELEASE_KEYSTORE_PASS`（口令） |
+
+**`keystore/` 已被 `.gitignore` 挡住，不在仓库里。** 这把钥匙就是 ReadMate 的身份：
+
+- 丢了它，以后就无法给已安装的用户推送更新（Android 要求新版本必须用同一把钥匙签名）。
+- 泄漏了它，别人就能伪造更新。
+
+请把 `keystore/` 整个目录另外备份一份到安全的地方。仓库是公开的，但 GitHub 密钥是加密存储的，不会随产物或日志泄漏。
+
+**换钥匙**：删掉 `keystore/`，用下面的命令重新生成，然后更新两个 GitHub 密钥。注意换了钥匙之后，老用户必须卸载重装才能升级。
+
+```powershell
+$ssl = "Z:\SOFTWARE\Install package\Git\install package\Git\usr\bin\openssl.exe"
+$pw = (& $ssl rand -hex 32 | Out-String).Trim()
+$pw | Set-Content -Encoding ASCII -NoNewline keystore\PASSWORD.txt
+& $ssl req -x509 -newkey rsa:4096 -keyout keystore\key.pem -out keystore\cert.pem -days 10950 -nodes -subj "/CN=ReadMate/OU=Mobile/O=TuesCool/C=CN"
+& $ssl pkcs12 -export -out keystore\readmate-release.p12 -inkey keystore\key.pem -in keystore\cert.pem -name readmate -passout "pass:$pw"
+Remove-Item keystore\key.pem, keystore\cert.pem
+
+$gh = "C:\Users\18709\AppData\Local\copilot-desktop-gh-2.103.3\gh.exe"
+$env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("keystore\readmate-release.p12")) | & $gh secret set RELEASE_KEYSTORE_B64 --repo TuesCool/ReadMate
+Get-Content keystore\PASSWORD.txt -Raw | & $gh secret set RELEASE_KEYSTORE_PASS --repo TuesCool/ReadMate
+```
 
 ## 仓库内容
 
@@ -108,12 +141,9 @@ $env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
 
 ## 工作流踩过的坑
 
-第一次推送触发的工作流**失败**了，原因是 `actions/setup-node` 配了 `cache: npm`，但仓库里没有 `package-lock.json`。已修：
-
-- 去掉 `cache: npm`，`npm ci` 改成 `npm install --no-audit --no-fund`
-- 动作升级到 Node 24 运行时：`checkout@v5`、`setup-node@v5`、`setup-java@v5`、`upload-artifact@v6`（`upload-artifact@v4` / `v5` 还是 node20，runner 已弃用）
-
-改完第二次运行成功，用时约 2 分 10 秒。
+1. 第一次推送触发的工作流**失败**了：`actions/setup-node` 配了 `cache: npm`，但仓库里没有 `package-lock.json`。去掉缓存、`npm ci` 改成 `npm install --no-audit --no-fund`。
+2. 动作运行在已弃用的 Node 20 上。升到 `checkout@v5`、`setup-node@v5`、`setup-java@v5`、`upload-artifact@v6`（`upload-artifact` 的 v4 / v5 还是 node20）。
+3. PowerShell 5.1 没有 `[RandomNumberGenerator]::Fill`，用它生成口令会静默得到一串重复字符。改用 `openssl rand -hex 32`。
 
 如果以后又加回 npm 缓存，记得先提交 `package-lock.json`。
 
@@ -123,7 +153,7 @@ $env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| APK 真机安装与启动 | **未验证** | 只核对了包结构。装上后能否启动、界面是否正常，都要真机看 |
+| APK 真机安装与启动 | **未验证** | 已核对包结构、签名、web 资源完整性。装上后能否启动、界面是否正常，都要真机看 |
 | 微信读书连接器 | 未实测 | 没有真实 API Key。字段映射与分页边界按文档写的，实际响应可能有出入 |
 | APK 内跨域绕过 | 未验证 | 依赖 `CapacitorHttp.enabled`，真机才能确认 |
 | APK 内热更新 | 未验证 | SW 在 `https://localhost` 下的行为、WebView 对 `caches` 的支持都要真机看 |
@@ -153,8 +183,7 @@ $env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
 2. 用真实 API Key 走一遍一键导入，修正字段映射和分页边界。
 3. 真机验证热更新、打印 PDF、本地通知。
 4. 给浏览器直连失败做更明确的引导。
-5. 配正式签名，准备发布。
-6. 按 `docs/ITERATIONS.md` 里的 v0.2 / v0.3 / v0.4 计划继续。
+5. 按 `docs/ITERATIONS.md` 里的 v0.2 / v0.3 / v0.4 计划继续。
 
 ## 改动时的注意事项
 
@@ -164,7 +193,8 @@ $env:GH_CONFIG_DIR = "$env:APPDATA\GitHub CLI"
 - **脚本是经典脚本，不是 ES module**。这是为了 `file://` 能直接打开，加载顺序固定为 core → data → export → services → views → views2 → app。
 - **示例数据只用公版经典**。不要换成真实书籍的引文。
 - **新增视图时注意事件是委托的**：行为写在 `data-act` / `data-input` / `data-change` / `data-form` 上，处理器在 `app.js` 的 `H[...]` 与 `A.form` 里。
-- **推 `main` 会自动触发 APK 构建**，不需要手动点 workflow_dispatch。
+- **推 `main` 会自动触发 APK 构建**；要出正式发布包，打 `v*` 标签。
+- **`keystore/` 永远不要提交**。`.gitignore` 已经挡住，但换密钥后记得确认一遍 `git status` 是干净的。
 
 ## 自建账号服务
 
