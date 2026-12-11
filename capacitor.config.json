@@ -1,0 +1,13 @@
+{
+  "appId": "cc.readmate.app",
+  "appName": "ReadMate",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

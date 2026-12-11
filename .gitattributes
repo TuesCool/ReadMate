@@ -1,0 +1,9 @@
+# 统一换行符，保证 app/updates/manifest.json 里的 sha256 在 Windows 与 Linux 上一致
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.apk binary
+*.keystore binary
+*.jks binary

@@ -1,0 +1,28 @@
+{
+  "name": "readmate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "把微信读书的划线与想法整理成一本书：导入、排版、回顾、导出。",
+  "scripts": {
+    "serve": "node scripts/serve.js",
+    "manifest": "node scripts/make-update-manifest.js app 0.1.0",
+    "smoke": "node scripts/smoke.js",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android",
+    "android:apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.0.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

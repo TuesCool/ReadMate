@@ -1,0 +1,64 @@
+{
+  "version": "0.1.0",
+  "releasedAt": "2026-12-11T11:25:24.719Z",
+  "notes": [
+    "首个可用版本：微信读书一键导入、Booko 风格排版、多格式导出"
+  ],
+  "files": [
+    {
+      "path": "index.html",
+      "bytes": 5216,
+      "sha256": "b9028b972e985cf5b7ef6701f184b80acb0397b2077d0eabc7cfd590b1172c47"
+    },
+    {
+      "path": "css/app.css",
+      "bytes": 24605,
+      "sha256": "4e364b118d7eb2c78b4d4e3bd517e342c1bd2b092e73a3c27611ec6c6fa866f0"
+    },
+    {
+      "path": "js/core.js",
+      "bytes": 31177,
+      "sha256": "e19c9e0825ec9c7b8156d1cefc01b0a6c8b3844b616446296b14929f6bc2a19a"
+    },
+    {
+      "path": "js/data.js",
+      "bytes": 32781,
+      "sha256": "129a8250b200c29dccf7f8318d79613c8e152c5c0ed79889db0039689ea41e0d"
+    },
+    {
+      "path": "js/export.js",
+      "bytes": 22670,
+      "sha256": "1d3512fc3b7af37cda29595552f8eb5fc4085e141ea249cc6f9ad7fbdacbe112"
+    },
+    {
+      "path": "js/services.js",
+      "bytes": 25027,
+      "sha256": "c222897517c7d20f4a357d5e0329adcb8988667cee6cf9a3f5b8088d3fd86a1a"
+    },
+    {
+      "path": "js/views.js",
+      "bytes": 26988,
+      "sha256": "a8d3110ca46f7923faeb1881df900450d2ba466fc84edcf27bc58cbe6e015921"
+    },
+    {
+      "path": "js/views2.js",
+      "bytes": 37651,
+      "sha256": "d443a3ea8cd339ae63265166fccb3dc6710fb7a3ccbb1e9471bc65f5761f8052"
+    },
+    {
+      "path": "js/app.js",
+      "bytes": 44313,
+      "sha256": "1a42b6236b577ba0cbcc7d1ea8faad4ccf18a6ffbad781c0ed4287fa79878102"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "bytes": 449,
+      "sha256": "88bc143525344c1c07c2469792e3659bc83ee846d8f310b6e19cce66ef77b042"
+    },
+    {
+      "path": "icons/icon.svg",
+      "bytes": 476,
+      "sha256": "1d3b50ef57a1f31278480d5c1603f64ee15aa6a6ca66eba2d2828cedbcba441c"
+    }
+  ]
+}

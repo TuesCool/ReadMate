@@ -1,0 +1,18 @@
+node_modules/
+android/
+ios/
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.env
+.env.local
+dist/
+coverage/
+*.keystore
+*.jks
+
+# 编辑器与宿主工具生成的元数据，不属于仓库内容
+*.artifact.json
+.od-frames/
+.od-skills/

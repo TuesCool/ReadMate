@@ -1,0 +1,20 @@
+{
+  "name": "ReadMate",
+  "short_name": "ReadMate",
+  "description": "把微信读书的划线与想法整理成一本书。",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f6f7",
+  "theme_color": "#0f6b5c",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
