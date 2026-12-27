@@ -28,6 +28,18 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Run smoke and updater tests
+        run: |
+          npm run smoke
+          node scripts/test-updater-utf8.mjs
+
+      - name: Refresh hot-update manifest
+        run: |
+          set -euo pipefail
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          echo "PKG_VERSION=$PKG_VERSION" >> "$GITHUB_ENV"
+          node scripts/make-update-manifest.js app "$PKG_VERSION"
+
       - name: Capacitor doctor
         run: npx cap doctor || true
 
@@ -36,6 +48,22 @@ jobs:
           if [ ! -d android ]; then
             npx cap add android
           fi
+
+      - name: Sync Android versionCode and versionName
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const parts = pkg.version.split(".").map((n) => parseInt(n, 10) || 0);
+            const versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2];
+            const gradlePath = "android/app/build.gradle";
+            let src = fs.readFileSync(gradlePath, "utf8");
+            src = src.replace(/versionCode\s+\d+/, "versionCode " + versionCode);
+            src = src.replace(/versionName\s+"[^"]*"/, "versionName \"" + pkg.version + "\"");
+            fs.writeFileSync(gradlePath, src);
+            console.log("Synced Android version:", pkg.version, "versionCode:", versionCode);
+          '
 
       - name: Sync web assets
         run: npx cap sync android
@@ -75,11 +103,13 @@ jobs:
           "$APKSIGNER" verify --print-certs "ReadMate-${{ github.ref_name }}.apk"
           ls -lh "ReadMate-${{ github.ref_name }}.apk"
 
-      - name: Upload APK
+      - name: Upload APK and Update Manifest
         uses: actions/upload-artifact@v6
         with:
           name: readmate-release-apk
-          path: ReadMate-*.apk
+          path: |
+            ReadMate-*.apk
+            app/updates/manifest.json
           if-no-files-found: error
 
       - name: Publish GitHub Release
@@ -89,17 +119,18 @@ jobs:
         run: |
           set -euo pipefail
           APK="ReadMate-${{ github.ref_name }}.apk"
+          MANIFEST="app/updates/manifest.json"
           NOTES="ReadMate $GITHUB_REF_NAME
 
           微信读书划线与想法的一键导入、Booko 风格自动排版、卡片式回顾、多格式导出。
 
-          - 正式签名 APK，可直接安装
-          - 数据全部存在本机，不注册也能用
-          - 安装后可在设置里填微信读书 API Key 一键导入"
+          - 正式签名 APK，可直接安装（保留现有本地数据）
+          - 附带匹配热更新清单 manifest.json（UTF-8 字节数与 SHA-256 校验）
+          - 数据全部存在本机，不注册也能用"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$APK" "$MANIFEST" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$APK" \
+            gh release create "$GITHUB_REF_NAME" "$APK" "$MANIFEST" \
               --title "ReadMate $GITHUB_REF_NAME" \
               --notes "$NOTES"
           fi

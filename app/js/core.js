@@ -4,7 +4,7 @@
 
   var RM = (window.RM = window.RM || {});
 
-  RM.VERSION = '0.1.0';
+  RM.VERSION = '0.1.1';
   RM.SCHEMA = 1;
   RM.SKILL_VERSION = '1.0.6';
   RM.GATEWAY = 'https://i.weread.qq.com/api/agent/gateway';

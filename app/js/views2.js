@@ -365,88 +365,145 @@
 
   /* ------------------------------------------------------------------ 设置 */
 
+  function foldBox(key, title, desc, badgeText, badgeAccent, body, open) {
+    return (
+      '<details class="fold" data-fold="' +
+      esc(key) +
+      '"' +
+      (open ? ' open' : '') +
+      '><summary class="fold-head">' +
+      '<span class="od-cell od-fill"><span class="fold-title">' +
+      esc(title) +
+      '</span>' +
+      (desc ? '<span class="fold-desc">' + esc(desc) + '</span>' : '') +
+      '</span>' +
+      (badgeText
+        ? '<span class="badge' + (badgeAccent ? ' badge-accent' : '') + '">' + esc(badgeText) + '</span>'
+        : '') +
+      I('chevron', 'fold-arrow') +
+      '</summary><div class="fold-body">' +
+      body +
+      '</div></details>'
+    );
+  }
+
   V2.settings = function (app) {
     var st = S.state.settings;
     var acc = RM.account.current();
+    var folds = (app && app.ui && app.ui.folds) || {};
+    var sync = st.sync || {};
+    var push = st.push || {};
+    var kind = RM.push.kindInfo(push.kind);
+    var ai = st.ai || {};
+    var up = st.update || {};
     var out = '';
 
+    /* ==================== 常用设置 ==================== */
+
     /* 微信读书 */
-    out += '<h2 class="section-title">微信读书</h2><section class="card">';
+    out += '<h2 class="section-title">常用设置</h2>';
+    out += '<section class="card settings-card">';
+    out += '<div class="card-head"><h3>微信读书导入</h3>' +
+      (st.wereadKey ? '<span class="badge badge-accent">已填 Key</span>' : '<span class="badge">未连接</span>') +
+      '</div>';
     out += setField('API Key', 'wereadKey', st.wereadKey, {
       type: 'password',
       placeholder: 'wrk-...',
       help: '在 weread.qq.com/r/weread-skills 获取，只保存在这台设备上。'
     });
-    out += setField('代理地址（可选）', 'proxyUrl', st.proxyUrl, {
-      type: 'url',
-      placeholder: 'https://your-proxy.example.com/weread',
-      help: '浏览器里直连会被跨域拦截；APK 内不需要代理。'
-    });
     out += '<div class="od-cluster" style="--od-gap:8px">';
-    out += '<button type="button" class="btn" data-act="weread-test">' + I('check') + '测试连接</button>';
     out += '<button type="button" class="btn btn-primary" data-act="import-weread-open">' + I('cloud') + '一键导入</button>';
+    out += '<button type="button" class="btn" data-act="weread-test">' + I('check') + '测试连接</button>';
     out += '</div>';
     if (RM.weread.upgradeInfo) {
       out += '<p class="hint">接口提示：' + esc(typeof RM.weread.upgradeInfo === 'string' ? RM.weread.upgradeInfo : JSON.stringify(RM.weread.upgradeInfo)) + '</p>';
     }
     out += '</section>';
 
-    /* 导入 */
-    out += '<h2 class="section-title">导入</h2><section class="card">';
+    /* 导入与导出 */
+    out += '<section class="card settings-card">';
+    out += '<div class="card-head"><h3>导入与导出</h3></div>';
     out += '<div class="od-cluster" style="--od-gap:8px">';
     out += '<button type="button" class="btn" data-act="open-paste">' + I('doc') + '粘贴文本</button>';
     out += '<button type="button" class="btn" data-act="open-file">' + I('upload') + '从文件导入</button>';
     out += '<button type="button" class="btn" data-act="open-backup">' + I('sync') + '恢复备份</button>';
     out += '</div>';
-    out += '<p class="hint">支持微信读书 App「复制到剪贴板」的文本、Kindle My Clippings.txt，以及带「>」引用的通用文本。</p>';
+    out += '<div class="od-cluster" style="--od-gap:8px;margin-top:10px">';
+    out += '<button type="button" class="btn" data-act="exp-open">' + I('download') + '导出中心</button>';
+    out += '<button type="button" class="btn" data-act="backup-export">' + I('doc') + '导出备份</button>';
+    out += '<button type="button" class="btn" data-act="stats-open">' + I('stats') + '阅读统计</button>';
+    out += '</div>';
+    out += '<p class="hint">支持微信读书剪贴板、Kindle My Clippings.txt 与通用引用文本。</p>';
     out += '</section>';
 
-    /* 导出 */
-    out += '<h2 class="section-title">导出与备份</h2><section class="card">';
-    out += '<div class="od-cluster" style="--od-gap:8px">';
-    out += '<button type="button" class="btn" data-act="exp-open">' + I('download') + '导出中心</button>';
-    out += '<button type="button" class="btn" data-act="backup-export">' + I('doc') + '导出完整备份</button>';
-    out += '<button type="button" class="btn" data-act="stats-open">' + I('stats') + '阅读统计</button>';
+    /* 外观 */
+    out += '<section class="card settings-card">';
+    out += '<div class="card-head"><h3>外观与书架</h3></div>';
+    out += '<div class="toolbar">';
+    out += chip('theme', 'auto', '跟随系统', st.theme === 'auto');
+    out += chip('theme', 'light', '浅色', st.theme === 'light');
+    out += chip('theme', 'dark', '深色', st.theme === 'dark');
+    out += '</div>';
+    out += '<div class="toolbar" style="margin-bottom:0">';
+    out += chip('lib-view', 'grid', '封面墙', (st.libraryView || 'grid') === 'grid');
+    out += chip('lib-view', 'list', '列表', st.libraryView === 'list');
     out += '</div></section>';
 
-    /* 账号 */
-    out += '<h2 class="section-title">账号</h2><section class="card">';
+    /* 更新与版本 */
+    out += '<section class="card settings-card">';
+    out += '<div class="card-head"><h3>版本与更新</h3><span class="badge">v' + esc(RM.VERSION) + '</span></div>';
+    out += '<div class="kvs" style="margin-bottom:12px">';
+    out += '<div class="kv"><span class="k">当前版本</span><span class="v">v' + esc(RM.VERSION) + (up.installed ? '（热更新 ' + esc(up.installed) + '）' : '') + '</span></div>';
+    out += '<div class="kv"><span class="k">更新源</span><span class="v">' + esc(RM.updater.customUrl() ? '自定义地址' : '公开默认源') + '</span></div>';
+    out += '<div class="kv"><span class="k">本地存储</span><span class="v">' + esc(app && app.storageLabel ? app.storageLabel() : S.persistKind) + ' · v' + RM.SCHEMA + '</span></div>';
+    out += '</div>';
+    out += '<div class="od-cluster" style="--od-gap:8px">';
+    out += '<button type="button" class="btn btn-primary" data-act="update-check">' + I('refresh') + '检查更新</button>';
+    out += '</div>';
+    out += '<p class="hint">' +
+      (up.lastCheck ? '上次检查：' + esc(U.fmtDateTime(up.lastCheck)) + '。' : '') +
+      '每次热更新都会校验文件 UTF-8 字节数与 SHA-256，全部通过才替换。</p>';
+    out += '</section>';
+
+    /* ==================== 高级配置（按需展开） ==================== */
+
+    out += '<h2 class="section-title">高级配置（按需展开）</h2>';
+    out += '<div class="fold-group">';
+
+    /* 1. 账号与云同步 */
+    var syncBody = '';
     if (acc) {
       var providerName = acc.provider;
       RM.account.providers.forEach(function (p) {
         if (p.id === acc.provider) providerName = p.name;
       });
-      out += '<div class="od-row"><span class="od-cell od-fill"><span class="title">' + esc(acc.name) + '</span>' +
+      syncBody += '<div class="od-row" style="margin-bottom:12px"><span class="od-cell od-fill"><span class="title">' + esc(acc.name) + '</span>' +
         '<span class="desc">' + esc(providerName) +
         (acc.books != null ? ' · ' + acc.books + ' 本书' : '') +
         (acc.notes != null ? ' · ' + acc.notes + ' 条笔记' : '') +
         (acc.at ? ' · 登录于 ' + esc(U.fmtDateTime(acc.at)) : '') +
         '</span></span><button type="button" class="btn" data-act="logout">退出</button></div>';
-      out += '<p class="hint">登录状态只保存在本机，导出备份时不会带上任何凭据。</p>';
+      syncBody += '<p class="hint" style="margin-bottom:12px">登录状态只保存在本机，导出备份时不会带上任何凭据。</p>';
     } else {
-      out += '<p class="hint">三种方式任选其一；微信读书用 API Key 登录后即可一键导入。</p>';
-      out += '<form data-form="account-weread"><div class="field"><label>微信读书 API Key</label>' +
+      syncBody += '<p class="hint" style="margin-bottom:12px">可按需登录微信读书、自建服务或 WebDAV 跨设备同步。</p>';
+      syncBody += '<form data-form="account-weread"><div class="field"><label>微信读书 API Key</label>' +
         '<input type="password" name="key" placeholder="wrk-..." autocomplete="off"></div>' +
-        '<button type="submit" class="btn btn-primary">登录微信读书</button></form>';
-      out += '<hr class="sep">';
-      out += '<form data-form="account-api"><div class="field"><label>自建账号服务地址</label>' +
+        '<button type="submit" class="btn">登录微信读书</button></form>';
+      syncBody += '<hr class="sep">';
+      syncBody += '<form data-form="account-api"><div class="field"><label>自建账号服务地址</label>' +
         '<input type="url" name="base" placeholder="https://your-server.example.com"></div>' +
         '<div class="field-row"><div class="field"><label>邮箱</label><input type="email" name="email" autocomplete="username"></div>' +
         '<div class="field"><label>密码</label><input type="password" name="password" autocomplete="current-password"></div></div>' +
         '<button type="submit" class="btn">登录账号服务</button></form>';
-      out += '<hr class="sep">';
-      out += '<form data-form="account-webdav"><div class="field"><label>WebDAV 文件地址</label>' +
+      syncBody += '<hr class="sep">';
+      syncBody += '<form data-form="account-webdav"><div class="field"><label>WebDAV 文件地址</label>' +
         '<input type="url" name="url" placeholder="https://dav.example.com/readmate-sync.json"></div>' +
         '<div class="field-row"><div class="field"><label>用户名</label><input type="text" name="user" autocomplete="username"></div>' +
         '<div class="field"><label>密码</label><input type="password" name="pass" autocomplete="current-password"></div></div>' +
         '<button type="submit" class="btn">连接 WebDAV</button></form>';
     }
-    out += '</section>';
-
-    /* 同步 */
-    var sync = st.sync || {};
-    out += '<h2 class="section-title">云同步</h2><section class="card">';
-    out += setField('同步方式', 'sync.kind', sync.kind, {
+    syncBody += '<hr class="sep">';
+    syncBody += setField('同步方式', 'sync.kind', sync.kind, {
       type: 'select',
       options: [
         { value: 'none', label: '不同步' },
@@ -454,116 +511,139 @@
         { value: 'api', label: '自建账号服务（Bearer）' }
       ]
     });
-    out += setField('同步文件地址', 'sync.url', sync.url, {
+    syncBody += setField('同步文件地址', 'sync.url', sync.url, {
       type: 'url',
       placeholder: 'https://dav.example.com/readmate-sync.json',
       help: '整个书库会作为一个 JSON 文件上传到这个地址。'
     });
     if (sync.kind === 'webdav') {
-      out += '<div class="field-row">';
-      out += setField('用户名', 'sync.user', sync.user, { attrs: ' autocomplete="username"' });
-      out += setField('密码', 'sync.pass', sync.pass, { type: 'password', attrs: ' autocomplete="current-password"' });
-      out += '</div>';
+      syncBody += '<div class="field-row">';
+      syncBody += setField('用户名', 'sync.user', sync.user, { attrs: ' autocomplete="username"' });
+      syncBody += setField('密码', 'sync.pass', sync.pass, { type: 'password', attrs: ' autocomplete="current-password"' });
+      syncBody += '</div>';
     } else if (sync.kind === 'api') {
-      out += setField('访问令牌', 'sync.token', sync.token, { type: 'password' });
+      syncBody += setField('访问令牌', 'sync.token', sync.token, { type: 'password' });
     }
-    out += switchRow('sync.auto', !!sync.auto, '打开应用时自动同步', '只在应用启动和回到前台时触发');
-    out += '<div class="od-cluster" style="--od-gap:8px;margin-top:12px">';
-    out += '<button type="button" class="btn btn-primary" data-act="sync-now">' + I('sync') + '立即同步</button>';
-    out += '<button type="button" class="btn" data-act="sync-pull">' + I('download') + '只拉取</button>';
-    out += '</div>';
-    out += '<p class="hint">' +
+    syncBody += switchRow('sync.auto', !!sync.auto, '打开应用时自动同步', '只在应用启动和回到前台时触发');
+    syncBody += '<div class="od-cluster" style="--od-gap:8px;margin-top:12px">';
+    syncBody += '<button type="button" class="btn btn-primary" data-act="sync-now">' + I('sync') + '立即同步</button>';
+    syncBody += '<button type="button" class="btn" data-act="sync-pull">' + I('download') + '只拉取</button>';
+    syncBody += '</div>';
+    syncBody += '<p class="hint">' +
       (sync.lastAt ? '上次同步：' + esc(U.fmtDateTime(sync.lastAt)) + '（第 ' + (sync.rev || 1) + ' 版）' : '还没有同步过。') +
       (sync.lastError ? ' 最近一次失败：' + esc(sync.lastError) : '') +
       '</p>';
-    out += '</section>';
 
-    /* 推送 */
-    var push = st.push || {};
-    var kind = RM.push.kindInfo(push.kind);
-    out += '<h2 class="section-title">每日回顾推送</h2><section class="card">';
-    out += switchRow('push.enabled', !!push.enabled, '开启每日回顾', '到点后随机抽一条笔记发到你配置的渠道');
-    out += setField('渠道', 'push.kind', push.kind, {
+    var syncBadge = acc || RM.sync.configured() ? '已配置' : '未配置';
+    out += foldBox(
+      'sync',
+      '账号与云同步',
+      'WebDAV 或自建账号服务跨设备合并',
+      syncBadge,
+      !!(acc || RM.sync.configured()),
+      syncBody,
+      !!folds.sync
+    );
+
+    /* 2. 每日回顾推送 */
+    var pushBody = '';
+    pushBody += switchRow('push.enabled', !!push.enabled, '开启每日回顾', '到点后随机抽一条笔记发到你配置的渠道');
+    pushBody += setField('渠道', 'push.kind', push.kind, {
       type: 'select',
       options: RM.push.kinds.map(function (k) {
         return { value: k.id, label: k.name };
       })
     });
-    out += setField(kind.url, 'push.url', push.url, { type: 'url', placeholder: 'https://' });
-    out += setField(kind.key, 'push.key', push.key, { type: kind.needKey ? 'text' : 'password' });
-    out += setField('发送时间', 'push.time', push.time, { type: 'time' });
-    out += '<div class="od-cluster" style="--od-gap:8px">';
-    out += '<button type="button" class="btn" data-act="push-test">' + I('bell') + '发送测试</button>';
-    out += '<button type="button" class="btn" data-act="push-local">' + I('clock') + '设置本地通知</button>';
-    out += '</div>';
-    out += '<p class="hint">推送在应用打开或回到前台时触发；想要后台定时推送，请在 APK 里使用「本地通知」。' +
+    pushBody += setField(kind.url, 'push.url', push.url, { type: 'url', placeholder: 'https://' });
+    pushBody += setField(kind.key, 'push.key', push.key, { type: kind.needKey ? 'text' : 'password' });
+    pushBody += setField('发送时间', 'push.time', push.time, { type: 'time' });
+    pushBody += '<div class="od-cluster" style="--od-gap:8px">';
+    pushBody += '<button type="button" class="btn" data-act="push-test">' + I('bell') + '发送测试</button>';
+    pushBody += '<button type="button" class="btn" data-act="push-local">' + I('clock') + '设置本地通知</button>';
+    pushBody += '</div>';
+    pushBody += '<p class="hint">推送在应用打开或回到前台时触发；后台定时提醒请在 APK 里点「设置本地通知」。' +
       (push.lastSent ? ' 上次发送：' + esc(push.lastSent) : '') +
       '</p>';
-    out += '</section>';
 
-    /* 大模型 */
-    var ai = st.ai || {};
-    out += '<h2 class="section-title">大模型</h2><section class="card">';
-    out += setField('接口地址', 'ai.base', ai.base, {
+    out += foldBox(
+      'push',
+      '每日回顾推送',
+      '企业微信、飞书、钉钉、Bark、Server酱与本地通知',
+      push.enabled ? '已开启' : '未开启',
+      !!push.enabled,
+      pushBody,
+      !!folds.push
+    );
+
+    /* 3. 大模型 */
+    var aiBody = '';
+    aiBody += setField('接口地址', 'ai.base', ai.base, {
       type: 'url',
       placeholder: 'https://api.openai.com/v1',
       help: 'OpenAI 兼容接口，填到 /v1 即可。'
     });
-    out += setField('API Key', 'ai.key', ai.key, { type: 'password' });
-    out += setField('模型', 'ai.model', ai.model, { placeholder: 'gpt-4o-mini' });
-    out += setField('温度', 'ai.temperature', ai.temperature, { type: 'number', attrs: ' min="0" max="2" step="0.1"' });
-    out += '<button type="button" class="btn" data-act="ai-test">' + I('spark') + '测试模型</button>';
-    out += '<p class="hint">配置好之后，书籍详情里会出现「AI 提炼」，单条笔记可以「解读」。</p>';
-    out += '</section>';
+    aiBody += setField('API Key', 'ai.key', ai.key, { type: 'password' });
+    aiBody += '<div class="field-row">';
+    aiBody += setField('模型', 'ai.model', ai.model, { placeholder: 'gpt-4o-mini' });
+    aiBody += setField('温度', 'ai.temperature', ai.temperature, { type: 'number', attrs: ' min="0" max="2" step="0.1"' });
+    aiBody += '</div>';
+    aiBody += '<button type="button" class="btn" data-act="ai-test">' + I('spark') + '测试模型</button>';
+    aiBody += '<p class="hint">配置后，书籍详情出现「AI 提炼」，单条笔记支持「解读」。</p>';
 
-    /* 外观 */
-    out += '<h2 class="section-title">外观</h2><section class="card">';
-    out += '<div class="toolbar">';
-    out += chip('theme', 'auto', '跟随系统', st.theme === 'auto');
-    out += chip('theme', 'light', '浅色', st.theme === 'light');
-    out += chip('theme', 'dark', '深色', st.theme === 'dark');
-    out += '</div>';
-    out += '<div class="toolbar">';
-    out += chip('lib-view', 'grid', '封面墙', (st.libraryView || 'grid') === 'grid');
-    out += chip('lib-view', 'list', '列表', st.libraryView === 'list');
-    out += '</div></section>';
+    out += foldBox(
+      'ai',
+      '大模型（AI 提炼与解读）',
+      '连接自定义 OpenAI 兼容接口',
+      RM.ai.ready() ? '已配置' : '未配置',
+      RM.ai.ready(),
+      aiBody,
+      !!folds.ai
+    );
 
-    /* 更新 */
-    var up = st.update || {};
-    out += '<h2 class="section-title">更新</h2><section class="card">';
-    out += setField('更新源地址（可选）', 'update.url', up.url, {
+    /* 4. 代理与自定义更新源 */
+    var netBody = '';
+    netBody += setField('微信读书代理地址（可选）', 'proxyUrl', st.proxyUrl, {
       type: 'url',
-      placeholder: 'https://your-cdn.example.com/readmate',
-      help: '留空时检查应用自带的更新清单。'
+      placeholder: 'https://your-proxy.example.com/weread',
+      help: '浏览器直连会被跨域拦截时使用；APK 内无需配置代理。'
     });
-    out += '<div class="od-cluster" style="--od-gap:8px">';
-    out += '<button type="button" class="btn" data-act="update-check">' + I('refresh') + '检查更新</button>';
-    out += '</div>';
-    out += '<p class="hint">当前版本 ' + esc(RM.VERSION) +
-      (up.installed ? '，已热更新到 ' + esc(up.installed) : '') +
-      (up.lastCheck ? '，上次检查 ' + esc(U.fmtDateTime(up.lastCheck)) : '') +
-      '。更新会校验每个文件的 SHA-256，全部通过才替换。</p>';
-    out += '</section>';
+    netBody += setField('自定义热更新源（可选）', 'update.url', up.url, {
+      type: 'url',
+      placeholder: RM.updater.DEFAULT_URL,
+      help: '留空自动使用公开默认更新源（TuesCool/ReadMate），填写后会优先使用你的自定义地址。'
+    });
 
-    /* 数据 */
-    out += '<h2 class="section-title">数据</h2><section class="card">';
-    out += '<div class="od-cluster" style="--od-gap:8px">';
-    out += '<button type="button" class="btn" data-act="load-sample">载入示例数据</button>';
-    out += '<button type="button" class="btn" data-act="clear-sample">清除示例数据</button>';
-    out += '<button type="button" class="btn btn-danger" data-act="reset-all">' + I('trash') + '清空全部数据</button>';
-    out += '</div>';
-    out += '<p class="hint">本地存储：' + esc(app && app.storageLabel ? app.storageLabel() : S.persistKind) + '。数据只保存在这台设备上。</p>';
-    out += '</section>';
+    var hasCustomNet = !!(String(st.proxyUrl || '').trim() || RM.updater.customUrl());
+    out += foldBox(
+      'network',
+      '网络代理与自定义更新源',
+      'CORS 代理与自定义静态更新清单地址',
+      hasCustomNet ? '自定义' : '默认公开源',
+      hasCustomNet,
+      netBody,
+      !!folds.network
+    );
 
-    /* 关于 */
-    out += '<h2 class="section-title">关于</h2><section class="card">';
-    out += '<div class="kvs">';
-    out += '<div class="kv"><span class="k">版本</span><span class="v">' + esc(RM.VERSION) + '</span></div>';
-    out += '<div class="kv"><span class="k">数据格式</span><span class="v">v' + RM.SCHEMA + '</span></div>';
-    out += '<div class="kv"><span class="k">运行环境</span><span class="v">' + esc(U.isNative() ? '原生应用' : '浏览器') + '</span></div>';
+    /* 5. 数据与示例管理 */
+    var dataBody = '';
+    dataBody += '<div class="od-cluster" style="--od-gap:8px">';
+    dataBody += '<button type="button" class="btn" data-act="load-sample">载入示例数据</button>';
+    dataBody += '<button type="button" class="btn" data-act="clear-sample">清除示例数据</button>';
+    dataBody += '<button type="button" class="btn btn-danger" data-act="reset-all">' + I('trash') + '清空全部数据</button>';
+    dataBody += '</div>';
+    dataBody += '<p class="hint">运行环境：' + esc(U.isNative() ? '原生应用' : '浏览器') + '。数据仅保存在本机，ReadMate 与微信读书官方无关联。</p>';
+
+    out += foldBox(
+      'data',
+      '示例与数据管理',
+      '示例书库切换、本地数据重置与关于说明',
+      '',
+      false,
+      dataBody,
+      !!folds.data
+    );
+
     out += '</div>';
-    out += '<p class="hint">ReadMate 与微信读书官方没有关联，导入使用的是官方开放的 Skill 接口。笔记内容版权归原作者所有。</p>';
-    out += '</section>';
 
     return out;
   };

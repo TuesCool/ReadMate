@@ -634,17 +634,48 @@
   var CACHE_NAME = 'readmate-app';
   var META_CACHE = 'readmate-meta';
 
+  /* 公开仓库默认热更新源（零鉴权、零硬编码 Token；用户自定义 update.url 始终优先） */
+  Up.DEFAULT_URL = 'https://cdn.jsdelivr.net/gh/TuesCool/ReadMate@main/app';
+  Up.FALLBACK_URLS = [
+    Up.DEFAULT_URL,
+    'https://raw.githubusercontent.com/TuesCool/ReadMate/main/app'
+  ];
+
+  Up.utf8Bytes = function (text) {
+    return new TextEncoder().encode(String(text == null ? '' : text));
+  };
+
+  Up.utf8ByteLength = function (text) {
+    return Up.utf8Bytes(text).length;
+  };
+
   Up.cfg = function () {
     return S.state.settings.update || {};
   };
 
-  Up.baseUrl = function () {
-    var base = String(Up.cfg().url || '').trim();
-    return base ? base.replace(/\/+$/, '') + '/' : '';
+  Up.customUrl = function () {
+    return String(Up.cfg().url || '').trim();
   };
 
-  Up.manifestUrl = function () {
-    return Up.baseUrl() + 'updates/manifest.json';
+  Up.normalizeBase = function (url) {
+    var s = String(url || '').trim();
+    return s ? s.replace(/\/+$/, '') + '/' : '';
+  };
+
+  Up.baseUrl = function () {
+    var custom = Up.customUrl();
+    return Up.normalizeBase(custom || Up.DEFAULT_URL);
+  };
+
+  Up.candidateBases = function () {
+    var custom = Up.customUrl();
+    if (custom) return [Up.normalizeBase(custom)];
+    return Up.FALLBACK_URLS.map(Up.normalizeBase);
+  };
+
+  Up.manifestUrl = function (baseOverride) {
+    var base = baseOverride !== undefined ? Up.normalizeBase(baseOverride) : Up.baseUrl();
+    return base + 'updates/manifest.json';
   };
 
   Up.canCache = function () {
@@ -652,16 +683,33 @@
   };
 
   Up.check = function () {
-    var url = new URL(Up.manifestUrl() + '?t=' + Date.now(), location.href).href;
-    return Net.json(url, { method: 'GET' }).then(function (manifest) {
-      if (!manifest || !manifest.version || !Array.isArray(manifest.files)) {
-        throw new Error('更新清单格式不正确');
+    var bases = Up.candidateBases();
+    var lastErr = null;
+
+    function tryBase(idx) {
+      if (idx >= bases.length) {
+        return Promise.reject(lastErr || new Error('检查更新失败'));
       }
-      var cfg = Up.cfg();
-      cfg.lastCheck = Date.now();
-      var has = U.semverCompare(manifest.version, RM.VERSION) > 0;
-      return { manifest: manifest, hasUpdate: has, current: RM.VERSION, url: url };
-    });
+      var base = bases[idx];
+      var url = new URL(Up.manifestUrl(base) + '?t=' + Date.now(), location.href).href;
+      return Net.json(url, { method: 'GET' }).then(
+        function (manifest) {
+          if (!manifest || !manifest.version || !Array.isArray(manifest.files)) {
+            throw new Error('更新清单格式不正确');
+          }
+          var cfg = Up.cfg();
+          cfg.lastCheck = Date.now();
+          var has = U.semverCompare(manifest.version, RM.VERSION) > 0;
+          return { manifest: manifest, hasUpdate: has, current: RM.VERSION, url: url, baseUrl: base };
+        },
+        function (err) {
+          lastErr = err;
+          return tryBase(idx + 1);
+        }
+      );
+    }
+
+    return tryBase(0);
   };
 
   function hex(buffer) {
@@ -682,9 +730,10 @@
   }
 
   /* 下载清单里的全部文件，校验通过后整体写入缓存；任何一步失败都放弃本次更新 */
-  Up.apply = function (manifest, onProgress) {
+  Up.apply = function (manifest, onProgress, opts) {
     if (!Up.canCache()) return Promise.reject(new Error('当前环境不支持离线缓存，无法热更新'));
-    var base = Up.baseUrl();
+    opts = opts || {};
+    var base = opts.baseUrl ? Up.normalizeBase(opts.baseUrl) : Up.baseUrl();
     var files = manifest.files;
     var done = 0;
     var fetched = [];
@@ -695,10 +744,11 @@
       var url = new URL(base + item.path.replace(/^\/+/, '') + '?t=' + Date.now(), location.href).href;
       return Net.request(url, { method: 'GET' }).then(function (res) {
         if (!res.ok) throw new Error('下载 ' + item.path + ' 失败：' + res.status);
-        if (typeof item.bytes === 'number' && res.text.length !== item.bytes) {
+        var encoded = Up.utf8Bytes(res.text);
+        if (typeof item.bytes === 'number' && encoded.length !== item.bytes) {
           throw new Error(item.path + ' 的大小与清单不一致');
         }
-        return window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(res.text)).then(function (buf) {
+        return window.crypto.subtle.digest('SHA-256', encoded).then(function (buf) {
           var digest = hex(buf);
           if (item.sha256 && digest !== item.sha256) throw new Error(item.path + ' 校验未通过');
           fetched.push({ path: item.path, text: res.text });
@@ -718,8 +768,16 @@
         var chain = Promise.resolve();
         fetched.forEach(function (f) {
           chain = chain.then(function () {
-            var href = new URL(f.path.replace(/^\/+/, ''), location.href).href;
-            return cache.put(href, new Response(f.text, { headers: { 'Content-Type': mimeOf(f.path) } }));
+            var cleanPath = f.path.replace(/^\/+/, '');
+            var href = new URL(cleanPath, location.href).href;
+            var headers = { 'Content-Type': mimeOf(cleanPath) };
+            var putMain = cache.put(href, new Response(f.text, { headers: headers }));
+            if (cleanPath === 'index.html') {
+              return putMain.then(function () {
+                return cache.put(new URL('./', location.href).href, new Response(f.text, { headers: headers }));
+              });
+            }
+            return putMain;
           });
         });
         return chain;

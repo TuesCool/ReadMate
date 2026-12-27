@@ -2,19 +2,23 @@
 
 ## 当前状态
 
-ReadMate v0.1.0 已上线到 GitHub，**正式签名的 release APK 已经发布**，可以直接下载安装。
+ReadMate **v0.1.1** 已完成本地热修复与体验打磨（待推送与发版；线上最新已发布仍为 v0.1.0）：
 
 | 项 | 值 |
 | --- | --- |
 | 仓库 | <https://github.com/TuesCool/ReadMate>（Public） |
+| 当前版本 | `0.1.1`（`versionCode: 101`，CI 自动从 `package.json` 同步） |
 | 分支 | `main`，推上去就会触发构建 |
-| 发布页 | <https://github.com/TuesCool/ReadMate/releases/tag/v0.1.0> |
-| APK | `dist/ReadMate-v0.1.0.apk`，1.24 MB，正式签名 |
+| 上一发布页 | <https://github.com/TuesCool/ReadMate/releases/tag/v0.1.0> |
 | 签名证书 | `CN=ReadMate, OU=Mobile, O=TuesCool, C=CN` |
 | 证书指纹 | SHA-256 `7491f364b4848095cc1603f5534a1bcb7929cf63865c419f32448746efb479fe` |
 | 证书有效期 | 2026-12-11 → 2056-12-03 |
 
-冒烟测试 47 项全部通过，全部 JS 文件通过语法校验，EPUB 产物通过结构校验。
+v0.1.1 核心修复与验证状态：
+- 修复 `app/js/services.js` 热更新文件校验误用 UTF-16 `res.text.length` 对比 UTF-8 `item.bytes` 导致含中文文件必拒的致命 Bug，改为精确 UTF-8 字节长度校验并与 SHA-256 共用同一份 `Uint8Array`。
+- 补齐公开默认热更新源（`jsDelivr` 主源 + `raw.githubusercontent.com` 自动回退，零硬编码 PAT），保留用户自定义 `settings.update.url` 优先权；热更新写入 `index.html` 时同步更新 `./` 缓存键。
+- 设置页分层折叠（常用 vs 高级折叠），修正 `<12px` 字号、四向 `safe-area-inset`、`<=430px` 手机视口与 `>=44px` 触控热区。
+- 冒烟测试（`scripts/smoke.js`）、热更新 UTF-8 单测（`scripts/test-updater-utf8.mjs`）与 Playwright 390×844 移动端回归（含旧版 v0.1.0 IndexedDB / localStorage 零覆盖验证）全部通过。
 
 **还没做的**：APK 没有在真机上装过。本机没有 `adb`、没有 Android SDK、也没有连手机，所以「能不能装、能不能启动、界面是否正常」都还没有验证。已核对的是：ZIP 结构、`AndroidManifest.xml` / `classes.dex` / `resources.arsc` 齐全、`assets/public/` 下 15 个 web 资源完整（热更新清单要求的 11 个文件一个不缺）、`apksigner verify` 通过且证书就是上面那把。
 

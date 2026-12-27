@@ -25,7 +25,8 @@
       dialog: null,
       cardBlob: null,
       importLog: [],
-      paused: false
+      paused: false,
+      folds: {}
     }
   });
 
@@ -298,6 +299,10 @@
     var active = document.activeElement;
     var keepId = active && active.id ? active.id : '';
     var caret = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+    var foldEls = view.querySelectorAll ? view.querySelectorAll('details[data-fold]') : [];
+    Array.prototype.forEach.call(foldEls, function (d) {
+      A.ui.folds[d.getAttribute('data-fold')] = !!d.open;
+    });
     view.innerHTML = A.viewHtml();
     RM.covers.hydrate(view);
     view.scrollTop = top;
@@ -1141,6 +1146,7 @@
     A.toast('正在检查更新…');
     RM.updater.check().then(function (info) {
       A.ui.pendingUpdate = info.manifest;
+      A.ui.pendingUpdateBase = info.baseUrl || '';
       A.openDialog(D.update(info));
     }, fail);
   };
@@ -1155,10 +1161,14 @@
     var btn = document.querySelector('[data-act="update-apply"]');
     if (btn) btn.disabled = true;
     RM.updater
-      .apply(manifest, function (done, total, path) {
-        if (fill) fill.style.width = Math.round((done / total) * 100) + '%';
-        if (status) status.textContent = '已校验 ' + done + ' / ' + total + '：' + path;
-      })
+      .apply(
+        manifest,
+        function (done, total, path) {
+          if (fill) fill.style.width = Math.round((done / total) * 100) + '%';
+          if (status) status.textContent = '已校验 ' + done + ' / ' + total + '：' + path;
+        },
+        { baseUrl: A.ui.pendingUpdateBase || '' }
+      )
       .then(function () {
         if (status) status.textContent = '更新完成，正在重新加载…';
         setTimeout(function () {

@@ -191,7 +191,7 @@ function check(name, fn) {
   });
   check('push compose', () => RM.push.compose(S.state.notes[0]).length > 10);
   check('ai endpoint', () => RM.ai.endpoint() === '/v1/chat/completions');
-  check('updater manifestUrl', () => RM.updater.manifestUrl() === 'updates/manifest.json');
+  check('updater manifestUrl default', () => RM.updater.manifestUrl() === RM.updater.DEFAULT_URL + '/updates/manifest.json');
   check('exportDoc strips secrets', () => {
     S.state.settings.wereadKey = 'wrk-secret';
     S.state.settings.ai.key = 'sk-secret';
